@@ -212,7 +212,15 @@ export class UpstreamManager {
 			scope?: string;
 			expires_in?: number;
 		};
-
+		
+		console.log('UPSTREAM_TOKEN_STORE', {
+	    	upstreamName: state.upstreamName,
+	    	userIdFingerprint: createHash('sha256')
+		        .update(state.userId)
+		        .digest('hex')
+		        .slice(0, 12),
+		});
+		
 		this.store.upsertToken(state.userId, state.upstreamName, tokens);
 		return {upstreamName: state.upstreamName, gatewayToken: state.gatewayToken};
 	}
@@ -250,13 +258,17 @@ export class UpstreamManager {
 	/** List tools from an upstream, along with the upstream's advertised serverInfo.
 	 *  Returns an empty tool list if the upstream is down or auth is required. */
 	async listTools(upstreamName: string, userId?: string): Promise<{tools: Tool[]; serverInfo?: Implementation | undefined}> {
-	    console.log('LIST_TOOLS_START', {
-	        upstreamName,
-	        hasUserId: Boolean(userId),
-	        hasStoredToken: Boolean(
-	            userId && this.store.getToken(userId, upstreamName)
-	        ),
-	    });
+
+		console.log('LIST_TOOLS_START', {
+		    upstreamName,
+		    hasUserId: Boolean(userId),
+		    userIdFingerprint: userId
+		        ? createHash('sha256').update(userId).digest('hex').slice(0, 12)
+		        : 'none',
+		    hasStoredToken: Boolean(
+		        userId && this.store.getToken(userId, upstreamName)
+		    ),
+		});
 	
 	    try {
 	        const client = await this.getClient(upstreamName, userId);
