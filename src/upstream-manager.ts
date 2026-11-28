@@ -250,29 +250,53 @@ export class UpstreamManager {
 	/** List tools from an upstream, along with the upstream's advertised serverInfo.
 	 *  Returns an empty tool list if the upstream is down or auth is required. */
 	async listTools(upstreamName: string, userId?: string): Promise<{tools: Tool[]; serverInfo?: Implementation | undefined}> {
-		try {
-			const client = await this.getClient(upstreamName, userId);
-			try {
-				const result = await withTimeout(
-					client.listTools(),
-					this.discoveryTimeout,
-					`list tools from ${upstreamName}`,
-				);
-				return {tools: result.tools, serverInfo: client.getServerVersion()};
-			} finally {
-				await client.close().catch(noop);
-			}
-		} catch (err) {
-			if (err instanceof UpstreamAuthRequiredError) {
-				return {tools: []};
-			}
-
-			if (!this.looksLikeAuthError(err)) {
-				console.error(`Failed to list tools from ${upstreamName}:`, err);
-			}
-
-			return {tools: []};
-		}
+	    console.log('LIST_TOOLS_START', {
+	        upstreamName,
+	        hasUserId: Boolean(userId),
+	        hasStoredToken: Boolean(
+	            userId && this.store.getToken(userId, upstreamName)
+	        ),
+	    });
+	
+	    try {
+	        const client = await this.getClient(upstreamName, userId);
+	
+	        console.log('LIST_TOOLS_CONNECTED', {
+	            upstreamName,
+	        });
+	
+	        try {
+	            const result = await withTimeout(
+	                client.listTools(),
+	                this.discoveryTimeout,
+	                `list tools from ${upstreamName}`,
+	            );
+	
+	            console.log('LIST_TOOLS_SUCCESS', {
+	                upstreamName,
+	                toolCount: result.tools.length,
+	            });
+	
+	            return {
+	                tools: result.tools,
+	                serverInfo: client.getServerVersion(),
+	            };
+	        } finally {
+	            await client.close().catch(noop);
+	        }
+	    } catch (err) {
+	        console.error('LIST_TOOLS_ERROR', {
+	            upstreamName,
+	            hasUserId: Boolean(userId),
+	            error: err instanceof Error ? err.message : String(err),
+	        });
+	
+	        if (err instanceof UpstreamAuthRequiredError) {
+	            return {tools: []};
+	        }
+	
+	        return {tools: []};
+	    }
 	}
 
 	/** Call a tool on an upstream with user auth. */
